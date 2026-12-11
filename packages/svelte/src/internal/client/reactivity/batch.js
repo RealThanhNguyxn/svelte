@@ -51,14 +51,14 @@ import {
 	eager_effects,
 	eager_effects_deferred,
 	flush_eager_effects,
-	source,
-	update
+	increment,
+	source
 } from './sources.js';
 import { eager_effect, eager_effects_used, teardown, unlink_effect } from './effects.js';
 import { UNINITIALIZED } from '../../../constants.js';
 import { set_signal_status, update_derived_status } from './status.js';
 import { invariant } from '../../shared/dev.js';
-import { OBSOLETE } from './deriveds.js';
+import { OBSOLETE, reactivity_loss_tracker, set_reactivity_loss_tracker } from './deriveds.js';
 import { is_runes } from '../context.js';
 import { current_runner, merge_target } from './async.js';
 
@@ -1982,7 +1982,7 @@ function eager_flush() {
 		const eager = eager_versions;
 		eager_versions = [];
 		for (const version of eager) {
-			update(version);
+			increment(version);
 		}
 	});
 }
@@ -2066,9 +2066,11 @@ export function in_real_world(fn) {
 	var previous_batch_values = batch_values;
 	var previous_view_cache = view_cache;
 	var previous_view_batch = view_batch;
+	var previous_reactivity_loss_tracker = reactivity_loss_tracker;
 
 	// the real world doesn't belong to a batch, so what runs in it doesn't touch the active batch's records
 	batch_values = view_cache = view_batch = null;
+	if (DEV) set_reactivity_loss_tracker(null);
 
 	try {
 		return fn();
@@ -2076,6 +2078,7 @@ export function in_real_world(fn) {
 		batch_values = previous_batch_values;
 		view_cache = previous_view_cache;
 		view_batch = previous_view_batch;
+		if (DEV) set_reactivity_loss_tracker(previous_reactivity_loss_tracker);
 	}
 }
 
